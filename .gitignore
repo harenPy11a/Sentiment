@@ -1,0 +1,24 @@
+# Data artifacts — never commit raw GDELT dumps or article text
+data/*.db
+data/*.sqlite
+data/raw/
+data/articles/
+data/cache/
+
+# Secrets
+.env
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

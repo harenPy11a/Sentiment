@@ -1,0 +1,76 @@
+# Bounded scope for the ingestion pipeline (handover §6).
+# Everything downstream — trends, embeddings, eval questions — keys off this file.
+
+window:
+  # GDELT GKG v2 starts 2015-02-18. Keep the window to 3-6 months per handover.
+  start: "2025-02-01"
+  end: "2025-07-31"
+  # GDELT publishes a GKG file every 15 minutes (96/day). Downloading all of them
+  # for 6 months is ~17k files. We sample evenly instead: this many files per day.
+  # 4/day over ~180 days = ~720 files, which comfortably clears the 100k-event target
+  # once filtered, while staying a few GB of transfer rather than a few hundred.
+  files_per_day: 4
+
+# A record is kept if it matches ANY topic below.
+# `themes` match GDELT GKG theme codes exactly (V2ENHANCEDTHEMES).
+# `keywords` are case-insensitive substring matches against themes + V2.1ALLNAMES,
+# for subjects GDELT has no dedicated theme code for (e.g. AI regulation).
+topics:
+  ai_regulation:
+    label: "AI regulation"
+    themes:
+      - WB_2670_JOBS_AND_TECHNOLOGY
+      - SCIENCE
+    keywords:
+      - "artificial intelligence"
+      - "ai act"
+      - "ai safety"
+      - "machine learning regulation"
+      - "algorithmic accountability"
+
+  climate_policy:
+    label: "Climate policy"
+    themes:
+      - ENV_CLIMATECHANGE
+      - ENV_CARBONCAPTURE
+      - WB_567_CLIMATE_CHANGE_POLICY_AND_REGULATION
+    keywords:
+      - "climate summit"
+      - "carbon tax"
+      - "paris agreement"
+
+  immigration:
+    label: "Immigration"
+    themes:
+      - IMMIGRATION
+      - REFUGEES
+      - WB_2024_ANTI_CORRUPTION_AUTHORITIES
+    keywords:
+      - "asylum seeker"
+      - "border policy"
+
+  inflation_cost_of_living:
+    label: "Inflation & cost of living"
+    themes:
+      - ECON_INFLATION
+      - ECON_COST_OF_LIVING
+    keywords:
+      - "cost of living"
+      - "interest rate hike"
+
+# FIPS 10-4 country codes (what GDELT V1LOCATIONS uses), NOT ISO.
+# US=United States, UK=United Kingdom, GM=Germany, IN=India, CH=China.
+# A record is kept only if it also mentions one of these. Leave empty for global.
+countries:
+  - US
+  - UK
+  - GM
+  - IN
+  - CH
+
+filters:
+  # Drop records with fewer than this many words in the source article.
+  min_word_count: 100
+  # GDELT indexes many languages; Phase 1 sticks to English-language sources
+  # so the sentiment layer and RAG layer share one language.
+  english_only: true
