@@ -90,8 +90,8 @@ def connect(db_path: Path | str = DEFAULT_DB) -> sqlite3.Connection:
     return conn
 
 
-def insert_records(conn: sqlite3.Connection, records: list[GkgRecord]) -> int:
-    """Insert records, skipping ones already stored. Returns rows actually written."""
+def _insert_records(conn: sqlite3.Connection, records: list[GkgRecord]) -> int:
+    """Insert records without committing. Returns rows actually written."""
     if not records:
         return 0
     cols = list(asdict(records[0]).keys())
@@ -101,8 +101,14 @@ def insert_records(conn: sqlite3.Connection, records: list[GkgRecord]) -> int:
     )
     rows = [tuple(asdict(r)[c] for c in cols) for r in records]
     cur = conn.executemany(sql, rows)
-    conn.commit()
     return cur.rowcount
+
+
+def insert_records(conn: sqlite3.Connection, records: list[GkgRecord]) -> int:
+    """Insert records, skipping ones already stored. Returns rows actually written."""
+    rows_written = _insert_records(conn, records)
+    conn.commit()
+    return rows_written
 
 
 def mark_file_ingested(
@@ -114,6 +120,29 @@ def mark_file_ingested(
         (file_stamp, rows_kept, rows_seen),
     )
     conn.commit()
+
+
+def store_file_records(
+    conn: sqlite3.Connection,
+    file_stamp: str,
+    records: list[GkgRecord],
+    rows_seen: int,
+) -> int:
+    """Atomically store one parsed source file and its completion marker.
+
+    A source file is marked complete only after every retained record is durable.
+    This lets a failed download or parse be retried safely, while a retry after an
+    interrupted database write remains protected by ``gkg_record_id`` uniqueness.
+    """
+    with conn:
+        rows_written = _insert_records(conn, records)
+        conn.execute(
+            "INSERT OR REPLACE INTO ingested_files "
+            "(file_stamp, ingested_at, rows_kept, rows_seen) "
+            "VALUES (?, datetime('now'), ?, ?)",
+            (file_stamp, len(records), rows_seen),
+        )
+    return rows_written
 
 
 def already_ingested(conn: sqlite3.Connection) -> set[str]:
