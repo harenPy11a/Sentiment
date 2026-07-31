@@ -104,24 +104,6 @@ def _insert_records(conn: sqlite3.Connection, records: list[GkgRecord]) -> int:
     return cur.rowcount
 
 
-def insert_records(conn: sqlite3.Connection, records: list[GkgRecord]) -> int:
-    """Insert records, skipping ones already stored. Returns rows actually written."""
-    rows_written = _insert_records(conn, records)
-    conn.commit()
-    return rows_written
-
-
-def mark_file_ingested(
-    conn: sqlite3.Connection, file_stamp: str, rows_kept: int, rows_seen: int
-) -> None:
-    conn.execute(
-        "INSERT OR REPLACE INTO ingested_files (file_stamp, ingested_at, rows_kept, rows_seen) "
-        "VALUES (?, datetime('now'), ?, ?)",
-        (file_stamp, rows_kept, rows_seen),
-    )
-    conn.commit()
-
-
 def store_file_records(
     conn: sqlite3.Connection,
     file_stamp: str,
